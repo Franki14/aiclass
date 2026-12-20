@@ -25,6 +25,18 @@ export type Activity = {
   type: "Call" | "Email" | "Meeting" | "WhatsApp" | "Note" | "Follow-up";
   text: string;
   by: string;
+  at?: string; // when it was recorded
+};
+
+export type TelegramAccount = { chatId: number; memberId: string | null; name: string; username: string; seenAt: string };
+
+export type LogEntry = {
+  id: number;
+  at: string;
+  by: string;
+  leadId: string | null;
+  company: string;
+  changes: { field: string; from: string; to: string }[];
 };
 
 export type Lead = {

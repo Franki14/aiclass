@@ -27,11 +27,11 @@ function check<T>({ data, error }: { data: T; error: { message: string } | null 
 }
 
 /** Returns the reply, or null when this update was already handled. */
-export async function reply(db: SupabaseClient, chatId: number, updateId: number, text: string): Promise<string | null> {
+export async function reply(db: SupabaseClient, chatId: number, updateId: number, text: string, from: { name: string; username: string }): Promise<string | null> {
   check(await db.from("telegram_chats").upsert({ chat_id: chatId }, { onConflict: "chat_id", ignoreDuplicates: true }));
   // Telegram sends an update again if it did not get an answer: do not run it twice.
   const chat = check(
-    await db.from("telegram_chats").update({ last_update_id: updateId }).eq("chat_id", chatId).neq("last_update_id", updateId).select("*"),
+    await db.from("telegram_chats").update({ last_update_id: updateId, tg_name: from.name, tg_username: from.username, seen_at: new Date().toISOString() }).eq("chat_id", chatId).neq("last_update_id", updateId).select("*"),
   )?.[0] as Chat | undefined;
   if (!chat) return null;
 
@@ -47,7 +47,7 @@ export async function reply(db: SupabaseClient, chatId: number, updateId: number
     const typed = text.replace(/^\/start\s*/i, "").trim().toUpperCase();
     if (typed !== code) {
       if (typed) await save({ wrong_codes: wrong + 1, wrong_codes_on: today });
-      return typed ? "That code is not right." : "Hi! Please send the team code. Ask your Sales Manager for it.";
+      return typed ? "That code is not right." : "Hi! Please send the team code, or ask your Sales Manager to link you.";
     }
     await save({ code_ok: true });
     text = "/start";
@@ -159,6 +159,19 @@ async function markDone(db: SupabaseClient, me: User, leads: Lead[], input: stri
   check(
     await db.from("activities").insert({ lead_id: lead.id, date: today, type: "Follow-up", text: note || "Followed up", by_name: me.name }),
   );
+
+  // For the manager's Team Activity page.
+  const shown = (d: string) => (d ? formatDate(d) : "none");
+  const changed = [
+    { field: "Last follow-up", from: shown(lead.lastContact), to: shown(today) },
+    { field: "Next follow-up", from: shown(lead.nextFollowUp), to: shown(next.date) },
+    { field: "Note", from: "", to: note || "Followed up" },
+  ];
+  const { error: logError } = await db
+    .from("telegram_log")
+    .insert({ member_id: me.id, by_name: me.name, lead_id: lead.id, company: lead.company, changes: changed });
+  // The lead is already saved, so a log problem must not look like a failed update.
+  if (logError) console.error("Could not write the Telegram log", logError.message);
 
   const still = reasons({ ...lead, ...changes }).map((r) => r.text);
   return [

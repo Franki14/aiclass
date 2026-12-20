@@ -47,7 +47,7 @@ const toLead = (r: Row) =>
     quoteExpiry: r.quote_expiry ?? "",
     notes: r.notes,
     activities: ((r.activities ?? []) as Row[]).map(
-      (a) => ({ id: a.id, date: a.date, type: a.type, text: a.text, by: a.by_name }) as Activity,
+      (a) => ({ id: a.id, date: a.date, type: a.type, text: a.text, by: a.by_name, at: a.created_at }) as Activity,
     ),
   }) as Lead;
 

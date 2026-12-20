@@ -9,6 +9,7 @@ import { reload, signOut, useData } from "@/lib/store";
 const nav = [
   { href: "/", label: "Overview", icon: "M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z" },
   { href: "/leads", label: "Leads", icon: "M4 5h16M4 12h16M4 19h10" },
+  { href: "/activity", label: "Team Activity", icon: "M3 12h4l3-8 4 16 3-8h4", managerOnly: true },
   { href: "/users", label: "Users", icon: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 10a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 7M18 14a7 7 0 0 1 4 7" },
 ];
 
@@ -44,8 +45,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <p className="text-xs text-slate-500">Sales Action System</p>
           </div>
         </div>
-        <nav className="flex gap-1 px-3 pb-2 md:flex-col">
-          {nav.map((item) => {
+        <nav className="flex flex-wrap gap-1 px-3 pb-2 md:flex-col md:flex-nowrap">
+          {nav.filter((item) => !item.managerOnly || me.role === "Sales Manager").map((item) => {
             const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
             return (
               <Link

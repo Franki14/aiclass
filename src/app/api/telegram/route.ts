@@ -4,7 +4,7 @@ import { adminDb, reply } from "@/lib/telegram-bot";
 
 export const maxDuration = 60;
 
-type Update = { update_id: number; message?: { text?: string; chat: { id: number; type: string } } };
+type Update = { update_id: number; message?: { text?: string; chat: { id: number; type: string }; from?: { first_name?: string; last_name?: string; username?: string } } };
 
 function fromTelegram(request: Request) {
   const expected = Buffer.from(process.env.TELEGRAM_WEBHOOK_SECRET ?? "");
@@ -40,7 +40,11 @@ export async function POST(request: Request) {
   if (!message?.text || message.chat.type !== "private") return Response.json({ ok: true });
 
   try {
-    const answer = await reply(adminDb(), message.chat.id, update!.update_id, message.text);
+    const from = {
+      name: [message.from?.first_name, message.from?.last_name].filter(Boolean).join(" "),
+      username: message.from?.username ?? "",
+    };
+    const answer = await reply(adminDb(), message.chat.id, update!.update_id, message.text, from);
     if (answer) await send(message.chat.id, answer);
   } catch (error) {
     console.error("Telegram bot failed", error);

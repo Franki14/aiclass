@@ -3,7 +3,7 @@
 import { FunctionsHttpError, type SupabaseClient } from "@supabase/supabase-js";
 import { useSyncExternalStore } from "react";
 import { connect, loadData, toLeadRow } from "./db";
-import type { Activity, Data, Lead, Role } from "./types";
+import type { Activity, Data, Lead, LogEntry, Role, TelegramAccount } from "./types";
 
 // The data lives in Supabase. This keeps a copy in memory for the screens to read.
 let client: SupabaseClient | null = null;
@@ -105,4 +105,30 @@ export async function manageUser(change: UserChange) {
   }
   await reload();
   return null;
+}
+
+// Team Activity page. The database only answers these for a Sales Manager.
+export async function loadTelegram(): Promise<{ accounts: TelegramAccount[]; log: LogEntry[]; error?: string }> {
+  const [chats, log] = await Promise.all([
+    db().from("telegram_chats").select("chat_id, member_id, tg_name, tg_username, seen_at").order("seen_at", { ascending: false }),
+    db().from("telegram_log").select("*").order("at", { ascending: false }).limit(100),
+  ]);
+  const error = chats.error?.message ?? log.error?.message;
+  return {
+    accounts: (chats.data ?? []).map((c) => ({ chatId: c.chat_id, memberId: c.member_id, name: c.tg_name, username: c.tg_username, seenAt: c.seen_at })),
+    log: (log.data ?? []).map((e) => ({ id: e.id, at: e.at, by: e.by_name, leadId: e.lead_id, company: e.company, changes: e.changes })),
+    error,
+  };
+}
+
+/** Gives a salesperson this Telegram account, or removes theirs when chatId is null. */
+export async function linkTelegram(memberId: string, chatId: number | null) {
+  // One account per salesperson: whichever they had before is removed.
+  let remove = db().from("telegram_chats").delete().eq("member_id", memberId);
+  if (chatId !== null) remove = remove.neq("chat_id", chatId);
+  const { error } = await remove;
+  if (error) return `Not saved: ${error.message}`;
+  if (chatId === null) return null;
+  const { error: linkError } = await db().from("telegram_chats").update({ member_id: memberId, code_ok: true, history: [] }).eq("chat_id", chatId);
+  return linkError ? `Not saved: ${linkError.message}` : null;
 }
