@@ -30,7 +30,7 @@ async function send(chatId: number, text: string) {
 }
 
 export async function POST(request: Request) {
-  if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_TEAM_CODE || !process.env.SUPABASE_SECRET_KEY)
+  if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.SUPABASE_SECRET_KEY)
     return new Response("Bot is not set up.", { status: 503 });
   if (!fromTelegram(request)) return new Response("Forbidden", { status: 403 });
 

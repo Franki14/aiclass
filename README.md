@@ -28,7 +28,7 @@ Rules for Today's Actions and At-Risk Revenue are in `src/lib/sales.ts`.
 
 ## Telegram bot
 
-- Salespeople message the bot, send the team code (`TELEGRAM_TEAM_CODE`), then pick their name. One phone per person.
-- `today` lists their actions; `done NovaTech, next follow-up 20 Nov` updates that lead; anything else is answered like Ask Sales AI.
+- Only accounts a Sales Manager has linked (Team Activity page) get any data. A new person messages the bot, gets an account number, and the manager links the account with that number.
+- `today` lists their actions; `done ACME, next follow-up 20 Nov` updates that lead; anything else is answered like Ask Sales AI.
 - Same rules as the dashboard (`src/lib/sales.ts`), including `DATA_DATE`.
 - Code: `src/lib/telegram-bot.ts` and `src/app/api/telegram/route.ts`. Links are stored in `telegram_chats`; delete a row to unlink a lost phone.

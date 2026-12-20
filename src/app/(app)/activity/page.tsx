@@ -14,7 +14,7 @@ const timeOf = (at: string) =>
   new Date(at).toLocaleString("en-GB", { timeZone: zone, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 
 const accountLabel = (a: TelegramAccount) =>
-  [a.name || "Name shows after their next message", a.username && `@${a.username}`].filter(Boolean).join(" · ");
+  [a.name || "Name shows after their next message", a.username && `@${a.username}`, `no. ${String(a.chatId).slice(-4)}`].filter(Boolean).join(" · ");
 
 export default function TeamActivityPage() {
   const data = useData()!;
@@ -117,7 +117,7 @@ export default function TeamActivityPage() {
         </table>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        To link someone: ask them to send any message to the bot, then pick their account here.
+        Only linked accounts can use the bot. To link someone: ask them to message the bot, then pick the account with the number the bot gave them.
         {waiting > 0 && ` ${waiting} account${waiting === 1 ? " is" : "s are"} waiting to be linked. Link only people you know.`}
       </p>
 

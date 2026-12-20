@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { accessToken } from "@/lib/store";
+import { todaysActions } from "@/lib/sales";
+import { accessToken, useData } from "@/lib/store";
 import { Button, inputClass } from "./ui";
 
 type Message = { role: "user" | "model"; text: string; failed?: boolean };
-
-const EXAMPLES = ["Who should we follow up today?", "Which deals are at risk?", "What should Sarah focus on?", "Why is NovaTech important?"];
 
 export function AskSalesAI() {
   const [open, setOpen] = useState(false);
@@ -14,6 +13,16 @@ export function AskSalesAI() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  // Names come from the signed-in data, so none are written in the public code.
+  const data = useData();
+  const top = todaysActions(data?.leads ?? [])[0]?.lead;
+  const owner = data?.users.find((u) => u.id === top?.ownerId);
+  const examples = [
+    "Who should we follow up today?",
+    "Which deals are at risk?",
+    ...(owner ? [`What should ${owner.name} focus on?`] : []),
+    ...(top ? [`Why is ${top.company} important?`] : []),
+  ];
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
@@ -67,7 +76,7 @@ export function AskSalesAI() {
           <>
             <p className="text-sm text-slate-500">Ask about your leads. Answers come from the data in this system; check important details on the lead page.</p>
             <div className="flex flex-col items-start gap-2">
-              {EXAMPLES.map((q) => (
+              {examples.map((q) => (
                 <button key={q} type="button" onClick={() => ask(q)} className="cursor-pointer rounded-full border border-slate-300 px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50">
                   {q}
                 </button>

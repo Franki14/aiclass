@@ -8,14 +8,20 @@ import type { Lead, User } from "./types";
 
 const NOT_FOUND = "Lead not found, please check the name";
 
-const HELP = `You can send:
+// Examples use one of the person's own customers, so no customer name is written in the code.
+const help = (example: string) => `You can send:
 - today : your actions for today
-- done NovaTech, next follow-up 20 Nov
-  (add a short note if you like: done NovaTech, sent proposal, next follow-up 20 Nov)
+- done ${example}, next follow-up 20 Nov
+  (add a short note if you like: done ${example}, sent proposal, next follow-up 20 Nov)
 - any question about your leads
 - /logout : unlink this phone`;
 
-type Chat = { chat_id: number; member_id: string | null; code_ok: boolean; wrong_codes: number; wrong_codes_on: string | null; history: Message[] };
+const exampleFrom = (leads: Lead[]) => todaysActions(leads)[0]?.lead.company ?? leads[0]?.company ?? "ACME";
+
+/** Shown to the person and to the manager, so the manager links the right account. */
+const accountNumber = (chatId: number) => String(chatId).slice(-4);
+
+type Chat = { chat_id: number; member_id: string | null; history: Message[] };
 
 export function adminDb() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
@@ -37,46 +43,19 @@ export async function reply(db: SupabaseClient, chatId: number, updateId: number
 
   const save = async (patch: Partial<Chat>) => check(await db.from("telegram_chats").update(patch).eq("chat_id", chatId));
 
-  // 1. The team code keeps strangers who find the bot away from customer data.
-  if (!chat.code_ok) {
-    const code = process.env.TELEGRAM_TEAM_CODE!.trim().toUpperCase();
-    const today = new Date().toISOString().slice(0, 10);
-    const wrong = chat.wrong_codes_on === today ? chat.wrong_codes : 0;
-    if (wrong >= 5) return "Too many wrong codes. Try again tomorrow.";
-    // "/start CODE" is what a t.me/<bot>?start=CODE link sends.
-    const typed = text.replace(/^\/start\s*/i, "").trim().toUpperCase();
-    if (typed !== code) {
-      if (typed) await save({ wrong_codes: wrong + 1, wrong_codes_on: today });
-      return typed ? "That code is not right." : "Hi! Please send the team code, or ask your Sales Manager to link you.";
-    }
-    await save({ code_ok: true });
-    text = "/start";
-  }
-
+  // Only accounts the Sales Manager has linked on the Team Activity page get any data.
   const data = await loadData(db);
   const me = data.users.find((u) => u.id === chat.member_id && u.active);
-
-  // 2. Ask which salesperson this is, once.
-  if (!me) {
-    const people = data.users.filter((u) => u.active && u.role === "Sales Executive").sort((a, b) => a.name.localeCompare(b.name));
-    const answer = text.trim().toLowerCase();
-    const picked = /^\d+$/.test(answer) ? people[Number(answer) - 1] : people.find((u) => u.name.toLowerCase() === answer);
-    const list = `Which salesperson are you? Reply with the number.\n${people.map((u, i) => `${i + 1}. ${u.name}`).join("\n")}`;
-    if (!picked) return list;
-    const { error } = await db.from("telegram_chats").update({ member_id: picked.id }).eq("chat_id", chatId);
-    if (error?.code === "23505") return `${picked.name} is already linked to another phone. Ask your Sales Manager.`;
-    if (error) throw new Error(error.message);
-    return `Thanks ${picked.name}, I will remember you.\n\n${HELP}`;
-  }
+  if (!me)
+    return `This bot is for ABC SDN BHD staff only.\nAsk your Sales Manager to link you. Your account number is ${accountNumber(chatId)}.`;
 
   const command = text.trim();
   if (/^\/logout\b/i.test(command)) {
     check(await db.from("telegram_chats").delete().eq("chat_id", chatId));
-    return "Unlinked. Send the team code to link again.";
+    return "Unlinked. Ask your Sales Manager if you need to be linked again.";
   }
-  if (/^\/(start|help)\b|^help$/i.test(command)) return `Hi ${me.name}.\n\n${HELP}`;
-
   const mine = data.leads.filter((l) => l.ownerId === me.id);
+  if (/^\/(start|help)\b|^help$/i.test(command)) return `Hi ${me.name}.\n\n${help(exampleFrom(mine))}`;
   if (/^\/?today[.!?]?$/i.test(command)) return todayList(mine);
 
   const done = command.match(/^\/?done\b[\s:,-]*([\s\S]*)$/i);
@@ -130,7 +109,7 @@ const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const trim = (s: string) => s.replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, "");
 
 async function markDone(db: SupabaseClient, me: User, leads: Lead[], input: string) {
-  const format = "Please send it like this:\ndone NovaTech, next follow-up 20 Nov";
+  const format = `Please send it like this:\ndone ${exampleFrom(leads)}, next follow-up 20 Nov`;
   const marker = input.match(/next\s*follow[\s-]*up(?:\s*(?:on|date|is))?[\s:]*/i);
   if (!marker) return format;
   const next = readDate(input.slice(marker.index! + marker[0].length));
