@@ -105,6 +105,7 @@ export default function TeamActivityPage() {
                       {accounts.map((a) => (
                         <option key={a.chatId} value={a.chatId}>
                           {accountLabel(a)}
+                          {a.memberId && a.memberId !== u.id && ` (now ${data.users.find((x) => x.id === a.memberId)?.name ?? "someone else"})`}
                         </option>
                       ))}
                     </select>
